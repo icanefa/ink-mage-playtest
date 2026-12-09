@@ -1,7 +1,8 @@
 "use strict";
 
 const parameters = new URLSearchParams(window.location.search);
-const requestedPrice = parameters.get("price");
+// 支援遠端混淆參數 m（隱藏 price 字眼），並向下相容原 price 參數
+const requestedPrice = parameters.get("m") ?? parameters.get("price");
 const price = ["268", "298", "328"].includes(requestedPrice) ? requestedPrice : "298";
 document.getElementById("amount").textContent = price;
 
@@ -9,7 +10,8 @@ const notice = document.getElementById("notice");
 const notify = document.getElementById("notify");
 
 function sessionCode() {
-  const assigned = parameters.get("session");
+  // 支援遠端混淆參數 ref（置於網址最後段），並向下相容原 session 參數
+  const assigned = parameters.get("ref") ?? parameters.get("session");
   if (/^P-\d{3,6}$/.test(assigned)) return assigned;
   if (/^S-[A-F0-9]{8}$/.test(history.state?.inkMageSession)) return history.state.inkMageSession;
   const random = crypto.getRandomValues(new Uint32Array(1))[0];

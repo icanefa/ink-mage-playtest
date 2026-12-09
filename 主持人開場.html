@@ -10,6 +10,10 @@
     form { display: grid; gap: 1rem; margin-top: 1.25rem; }
     label { display: grid; gap: .25rem; }
     input, select { padding: .65rem; font: inherit; }
+    .actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+    .remote-box { margin-top: 1rem; padding: .9rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #f8fafc; display: grid; gap: .5rem; }
+    .remote-url { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; font-size: .85rem; }
+    .copy-status { margin: 0; font-size: .9rem; color: #166534; }
   </style>
 </head>
 <body>
@@ -17,8 +21,8 @@
     <h2 id="heading">主持人開場</h2>
     <p id="readiness" hidden></p>
     <form action="index.html" method="get">
-      <label>場次代碼（例如 P-001）
-        <input name="session" placeholder="P-001" pattern="P-[0-9]{3,6}" title="P- 加上 3 至 6 位數字" required autocomplete="off">
+      <label>場次代碼（4 位數分類編號，例如 P-1001）
+        <input name="session" placeholder="P-1001" pattern="P-[0-9]{4}" title="P- 加上 4 位數字（例如 P-1001），可依各位數做群體分類" required autocomplete="off">
       </label>
       <label>本場展示價格
         <select name="price">
@@ -27,8 +31,20 @@
           <option value="328">NT$328</option>
         </select>
       </label>
-      <button class="primary" type="submit">開啟玩家頁面</button>
+      <div class="actions">
+        <button class="primary" type="submit">開啟玩家頁面（現場）</button>
+        <button type="button" id="copy-remote">複製遠端混淆連結</button>
+      </div>
     </form>
+    <div class="remote-box">
+      <label>遠端部署基底網址（選填，留白則沿用目前網址）
+        <input id="remote-base" type="url" placeholder="https://your-domain.example/price/index.html" autocomplete="off">
+      </label>
+      <label>遠端混淆連結預覽（價格藏於中間 m 參數、玩家編號在最後 ref）
+        <input id="remote-preview" class="remote-url" type="text" readonly>
+      </label>
+      <p id="copy-status" class="copy-status" hidden></p>
+    </div>
     <p><a href="index.html?review=feedback">查看與匯出本機回覆</a></p>
   </section></main>
   <script>
@@ -39,6 +55,45 @@
         ? "尚未設定試算表收件網址，目前只能檢查操作。"
         : "目前為離線預覽，回覆不會寫入試算表。";
     }
+
+    const sessionInput = document.querySelector('input[name="session"]');
+    const priceSelect = document.querySelector('select[name="price"]');
+    const baseInput = document.getElementById("remote-base");
+    const previewInput = document.getElementById("remote-preview");
+    const copyStatus = document.getElementById("copy-status");
+
+    // 規則：前後塞入無用干擾參數，價格放中間（Key 為 m），玩家編號放最後（Key 為 ref）
+    function buildRemoteUrl() {
+      const base = baseInput.value.trim() || new URL("index.html", window.location.href).href;
+      const code = sessionInput.value.trim() || "P-1001";
+      const tier = priceSelect.value;
+      const query = `ch=web&env=rc2&m=${encodeURIComponent(tier)}&lang=zh-tw&build=2612&ref=${encodeURIComponent(code)}`;
+      return `${base}?${query}`;
+    }
+
+    function updatePreview() {
+      previewInput.value = buildRemoteUrl();
+    }
+
+    sessionInput.addEventListener("input", updatePreview);
+    priceSelect.addEventListener("change", updatePreview);
+    baseInput.addEventListener("input", updatePreview);
+    updatePreview();
+
+    document.getElementById("copy-remote").addEventListener("click", async () => {
+      if (!sessionInput.reportValidity()) return;
+      const url = buildRemoteUrl();
+      previewInput.value = url;
+      try {
+        await navigator.clipboard.writeText(url);
+        copyStatus.hidden = false;
+        copyStatus.textContent = "已複製遠端混淆連結！";
+      } catch {
+        previewInput.select();
+        copyStatus.hidden = false;
+        copyStatus.textContent = "已選取連結，請按 Ctrl+C 複製。";
+      }
+    });
   </script>
 </body>
 </html>
